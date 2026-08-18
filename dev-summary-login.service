@@ -1,0 +1,10 @@
+[Unit]
+Description=Dev daily summary - login trigger
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/dev-summary/dev-summary.env
+ExecStart=%h/.local/bin/dev_summary_gate.py
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Dev daily summary - resume-from-suspend watcher
+
+[Service]
+Type=simple
+EnvironmentFile=-%h/.config/dev-summary/dev-summary.env
+ExecStart=%h/.local/bin/dev-summary-watcher.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
