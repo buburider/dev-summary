@@ -51,7 +51,7 @@ def main():
         # lock released automatically when the file handle closes below
 
     ws_dir = os.environ.get("DEV_SUMMARY_WS_DIR", str(Path.home() / "ws"))
-    cmd = [sys.executable, str(MAIN_SCRIPT), "--ws-dir", ws_dir, "--open"]
+    cmd = [sys.executable, str(MAIN_SCRIPT), "--ws-dir", ws_dir, "--last-24h", "--open"]
     subprocess.run(cmd)
 
 

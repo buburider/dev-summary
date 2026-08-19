@@ -11,6 +11,7 @@ Typical usage:
     ./dev_daily_summary.py                       # today, $HOME/ws, opens nothing
     ./dev_daily_summary.py --open                 # today, open report in browser
     ./dev_daily_summary.py --date 2026-08-14       # a specific day
+    ./dev_daily_summary.py --last-24h             # last 24 hours rolling window
     ./dev_daily_summary.py --ws-dir ~/code --open  # custom workspace dir
 """
 
@@ -134,9 +135,7 @@ def build_sessions(all_commit_times, gap_minutes: int):
     return sessions
 
 
-def analyze(ws_dir: Path, target_date, author_filter, gap_minutes):
-    day_start = datetime.combine(target_date, dtime.min)
-    day_end = day_start + timedelta(days=1)
+def analyze(ws_dir: Path, start: datetime, end: datetime, author_filter, gap_minutes, date_label: str):
 
     repos = find_git_repos(ws_dir)
     per_repo = {}
@@ -148,7 +147,7 @@ def analyze(ws_dir: Path, target_date, author_filter, gap_minutes):
         author = author_filter or git_author_identity(repo)
         if not author:
             continue
-        commits = collect_commits(repo, author, day_start, day_end)
+        commits = collect_commits(repo, author, start, end)
         if not commits:
             continue
 
@@ -178,7 +177,7 @@ def analyze(ws_dir: Path, target_date, author_filter, gap_minutes):
     active_minutes = sum(s["duration_minutes"] for s in sessions)
 
     return {
-        "date": target_date.isoformat(),
+        "date": date_label,
         "ws_dir": str(ws_dir),
         "repos_scanned": len(repos),
         "repos_touched": len(per_repo),
@@ -382,7 +381,11 @@ def main():
         default=os.environ.get("DEV_SUMMARY_WS_DIR", str(Path.home() / "ws")),
         help="Workspace directory to scan for git repos (default: $DEV_SUMMARY_WS_DIR or $HOME/ws)",
     )
-    parser.add_argument("--date", default=None, help="Target date YYYY-MM-DD (default: today)")
+
+    date_group = parser.add_mutually_exclusive_group()
+    date_group.add_argument("--date", default=None, help="Target date YYYY-MM-DD (default: today)")
+    date_group.add_argument("--last-24h", action="store_true", help="Show last 24 hours instead of a single day")
+
     parser.add_argument("--author", default=None, help="Filter by git author email (default: each repo's configured user.email)")
     parser.add_argument("--gap-minutes", type=int, default=SESSION_GAP_DEFAULT_MINUTES, help="Max gap between commits counted as the same work session")
     parser.add_argument("--output", default=None, help="Output HTML path (default: ~/.local/share/dev-summary/reports/summary-<date>.html)")
@@ -396,9 +399,18 @@ def main():
         print(f"error: workspace directory not found: {ws_dir}", file=sys.stderr)
         sys.exit(1)
 
-    target_date = datetime.strptime(args.date, "%Y-%m-%d").date() if args.date else datetime.now().date()
+    now = datetime.now()
+    if args.last_24h:
+        start = now - timedelta(hours=24)
+        end = now
+        date_label = f"{start.strftime('%Y-%m-%d %H:%M')} → {end.strftime('%Y-%m-%d %H:%M')}"
+    else:
+        target_date = datetime.strptime(args.date, "%Y-%m-%d").date() if args.date else now.date()
+        start = datetime.combine(target_date, dtime.min)
+        end = start + timedelta(days=1)
+        date_label = target_date.isoformat()
 
-    data = analyze(ws_dir, target_date, args.author, args.gap_minutes)
+    data = analyze(ws_dir, start, end, args.author, args.gap_minutes, date_label)
 
     history = []
     if not args.no_history:
@@ -406,7 +418,7 @@ def main():
 
     output_path = (
         Path(args.output).expanduser() if args.output
-        else DEFAULT_REPORTS_DIR / f"summary-{data['date']}.html"
+        else DEFAULT_REPORTS_DIR / f"summary-{now.strftime('%Y%m%d-%H%M')}.html"
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(render_html(data, history))
