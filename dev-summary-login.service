@@ -5,6 +5,7 @@ Description=Dev daily summary - login trigger
 Type=oneshot
 EnvironmentFile=-%h/.config/dev-summary/dev-summary.env
 ExecStart=%h/.local/bin/dev_summary_gate.py
+ExecStartPost=/usr/bin/find %h/.local/share/dev-summary/reports/ -name "summary-*.html" -mtime +7 -delete
 
 [Install]
 WantedBy=default.target
