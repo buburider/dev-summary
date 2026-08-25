@@ -429,6 +429,25 @@ def main():
     print(f"Report written to: {output_path}")
 
     if args.open:
+        import time
+
+        def _browser_running():
+            try:
+                r = subprocess.run(
+                    ["pgrep", "-x", "firefox|chromium|chrome"],
+                    capture_output=True, timeout=3,
+                )
+                return r.returncode == 0
+            except FileNotFoundError:
+                return False
+
+        if not _browser_running():
+            print("Waiting for browser to start...")
+            for _ in range(20):
+                time.sleep(1)
+                if _browser_running():
+                    break
+
         try:
             subprocess.Popen(["xdg-open", str(output_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except FileNotFoundError:
